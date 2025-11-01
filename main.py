@@ -2,6 +2,7 @@ import sys
 import math
 import pygame
 from datetime import datetime
+from typing import Tuple
 
 
 # initialize pygame
@@ -19,8 +20,9 @@ pygame.display.set_caption("Input Handler")
 # Colours
 WHITE = (255, 255, 255)
 BLACK = (0, 0, 0)
-
 RED = (255, 0, 0)
+GREEN = (0, 255, 0)
+BLUE = (0, 0, 255)
 
 # List of strokes
 # each stroke is a list of points
@@ -30,6 +32,7 @@ current_stroke = []
 # Current Status
 # checks whether mouse is drawing
 drawing: bool = False
+colour = BLACK
 
 
 # Clear Screen
@@ -54,7 +57,7 @@ def erase_stroke_at(pos, radius=10):
     new_strokes = []
     for stroke in strokes:
         # Check if any point in the stroke is near the click
-        if any(math.hypot(px - x, py - y) < radius for (px, py) in stroke):
+        if any(math.hypot(px - x, py - y) < radius for (px, py) in stroke["stroke"]):
             continue  # Skip this stroke (erase it)
         new_strokes.append(stroke)
     strokes = new_strokes
@@ -117,7 +120,7 @@ while running:
         elif event.type == pygame.MOUSEBUTTONUP and event.button == 1:
             drawing = False
             if current_stroke:
-                strokes.append(current_stroke) # add the stroke we just made to buffer
+                strokes.append({"stroke": current_stroke, "colour": colour}) # add the stroke we just made to buffer
                 current_stroke = []
 
         # Erase mode
@@ -140,11 +143,21 @@ while running:
 
             mods = pygame.key.get_mods()
 
+            if event.key == pygame.K_r:
+                colour = RED
+            elif event.key == pygame.K_u:
+                colour = BLUE
+            elif event.key == pygame.K_g:
+                colour = GREEN
+            elif event.key == pygame.K_b:
+                colour = BLACK
+
             # Zoom in
             if event.key in (pygame.K_PLUS, pygame.K_EQUALS) and (mods & pygame.KMOD_CTRL):
                 zoom *= zoom_step
                 print(f"Zoomed in: {zoom:.2f}x")
-                strokes = [[(x * zoom_step, y * zoom_step) for (x, y) in stroke] for stroke in strokes]
+                strokes = [{"stroke": [(x * zoom_step, y * zoom_step) for (x, y) in stroke["stroke"]],
+                            "colour": stroke["colour"]} for stroke in strokes]
                 WIDTH = int(WIDTH * zoom_step)
                 HEIGHT = int(HEIGHT * zoom_step)
                 screen = pygame.display.set_mode((WIDTH, HEIGHT), pygame.RESIZABLE)
@@ -154,29 +167,29 @@ while running:
             elif event.key == pygame.K_MINUS and (mods & pygame.KMOD_CTRL):
                 zoom /= zoom_step
                 print(f"Zoomed out: {zoom:.2f}x")
-                strokes = [[(x / zoom_step, y / zoom_step) for (x, y) in stroke] for stroke in strokes]
+                strokes = [{"stroke": [(x / zoom_step, y / zoom_step) for (x, y) in stroke["stroke"]],
+                            "colour": stroke["colour"]} for stroke in strokes]
                 WIDTH = int(WIDTH / zoom_step)
                 HEIGHT = int(HEIGHT / zoom_step)
                 screen = pygame.display.set_mode((WIDTH, HEIGHT), pygame.RESIZABLE)
                 screen.fill(WHITE)
 
-
         # Draw completed strokes
         screen.fill(WHITE)
         for stroke in strokes:
-            if len(stroke) > 1:
+            if len(stroke["stroke"]) > 1:
                 # OLD: connects dots directly
                 # pygame.draw.lines(screen, BLACK, False, stroke, 3)
                 # NEW: uses smoothing function
-                if len(stroke) > 3:
-                    smooth_stroke = catmull_rom_spline(stroke)
+                if len(stroke["stroke"]) > 3:
+                    smooth_stroke = catmull_rom_spline(stroke["stroke"])
                     # pygame.draw.lines(screen, BLACK, False, smooth_stroke, 3)
                     # ANTI-ALIASING
-                    pygame.draw.aalines(screen, BLACK, False, smooth_stroke)
-                elif len(stroke) > 1:
+                    pygame.draw.aalines(screen, stroke["colour"], False, smooth_stroke)
+                elif len(stroke["stroke"]) > 1:
                     # pygame.draw.lines(screen, BLACK, False, stroke, 3)
                     # ANTI-ALIASING
-                    pygame.draw.aalines(screen, BLACK, False, smooth_stroke)
+                    pygame.draw.aalines(screen, stroke["colour"], False, stroke["stroke"])
 
         # Draw current stroke
         if len(current_stroke) > 1:
@@ -185,9 +198,9 @@ while running:
             # NEW: uses smoothing function
             if len(current_stroke) > 3:
                 smooth_stroke = catmull_rom_spline(current_stroke)
-                pygame.draw.lines(screen, RED, False, smooth_stroke, 2)
+                pygame.draw.lines(screen, colour, False, smooth_stroke, 2)
             elif len(current_stroke) > 1:
-                pygame.draw.lines(screen, RED, False, current_stroke, 2)
+                pygame.draw.lines(screen, colour, False, current_stroke, 2)
 
         pygame.display.flip()
 
